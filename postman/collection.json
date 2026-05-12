@@ -1,0 +1,309 @@
+{
+  "info": {
+    "name": "Ovog — Book API",
+    "_postman_id": "lab14-book-api-collection",
+    "description": "F.CSM311 Lab 14 — Book REST API collection with 8+ requests",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "{{baseUrl}}" }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "GET /health — server alive check",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/health", "host": ["{{baseUrl}}"], "path": ["health"] },
+            "description": "Verifies the server is running and returns uptime."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Response < 500ms', () => pm.expect(pm.response.responseTime).to.be.below(500));",
+                  "pm.test('Has status:ok', () => {",
+                  "  const d = pm.response.json();",
+                  "  pm.expect(d).to.have.property('status');",
+                  "  pm.expect(d.status).to.eql('ok');",
+                  "});",
+                  "pm.test('Content-Type is JSON', () => {",
+                  "  pm.response.to.have.header('Content-Type');",
+                  "  pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Books",
+      "item": [
+        {
+          "name": "Happy GET — GET /books (list all)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/books", "host": ["{{baseUrl}}"], "path": ["books"] },
+            "description": "Returns all books. Happy path — expects 200 and a non-empty array."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Response < 1000ms', () => pm.expect(pm.response.responseTime).to.be.below(1000));",
+                  "pm.test('Body has books array', () => {",
+                  "  const d = pm.response.json();",
+                  "  pm.expect(d).to.have.property('books');",
+                  "  pm.expect(d.books).to.be.an('array');",
+                  "  pm.expect(d.books.length).to.be.above(0);",
+                  "});",
+                  "pm.test('Each book has required fields', () => {",
+                  "  const d = pm.response.json();",
+                  "  d.books.forEach(b => {",
+                  "    pm.expect(b).to.have.property('id');",
+                  "    pm.expect(b).to.have.property('title');",
+                  "    pm.expect(b).to.have.property('author');",
+                  "    pm.expect(b.id).to.be.a('number');",
+                  "    pm.expect(b.title).to.be.a('string');",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET by id — GET /books/1",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/books/1", "host": ["{{baseUrl}}"], "path": ["books", "1"] },
+            "description": "Fetches a single book by ID. Expects 200 and correct schema."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Schema valid', () => {",
+                  "  const d = pm.response.json();",
+                  "  pm.expect(d).to.have.property('id');",
+                  "  pm.expect(d).to.have.property('title');",
+                  "  pm.expect(d).to.have.property('author');",
+                  "  pm.expect(d).to.have.property('year');",
+                  "  pm.expect(d.id).to.be.a('number');",
+                  "  pm.expect(d.year).to.be.a('number');",
+                  "});",
+                  "pm.test('Business rule: year is realistic', () => {",
+                  "  const d = pm.response.json();",
+                  "  pm.expect(d.year).to.be.above(1800);",
+                  "  pm.expect(d.year).to.be.below(new Date().getFullYear() + 1);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST create — POST /books (chain: save new id)",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/books", "host": ["{{baseUrl}}"], "path": ["books"] },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"{{randomTitle}}\",\n  \"author\": \"Test Author\",\n  \"year\": 2024,\n  \"genre\": \"Testing\"\n}"
+            },
+            "description": "Creates a new book. Saves the returned id for chained requests."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "// Pre-request: generate a random book title to avoid duplicate data",
+                  "const adjectives = ['Advanced', 'Modern', 'Clean', 'Effective', 'Practical'];",
+                  "const nouns = ['Testing', 'Architecture', 'Engineering', 'Design', 'Patterns'];",
+                  "const adj = adjectives[Math.floor(Math.random() * adjectives.length)];",
+                  "const noun = nouns[Math.floor(Math.random() * nouns.length)];",
+                  "pm.environment.set('randomTitle', adj + ' ' + noun + ' ' + Date.now());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 201 Created', () => pm.response.to.have.status(201));",
+                  "pm.test('Response has new id', () => {",
+                  "  const d = pm.response.json();",
+                  "  pm.expect(d).to.have.property('id');",
+                  "  pm.expect(d.id).to.be.a('number');",
+                  "  // Chain: save id for PUT and DELETE requests",
+                  "  pm.environment.set('newBookId', d.id);",
+                  "});",
+                  "pm.test('Title matches sent value', () => {",
+                  "  const d = pm.response.json();",
+                  "  const sentTitle = pm.environment.get('randomTitle');",
+                  "  pm.expect(d.title).to.eql(sentTitle);",
+                  "});",
+                  "pm.test('Content-Type is JSON', () => {",
+                  "  pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PUT update — PUT /books/{{newBookId}} (chained)",
+          "request": {
+            "method": "PUT",
+            "url": { "raw": "{{baseUrl}}/books/{{newBookId}}", "host": ["{{baseUrl}}"], "path": ["books", "{{newBookId}}"] },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Updated Title\",\n  \"year\": 2025\n}"
+            },
+            "description": "Updates the book created by POST. Uses {{newBookId}} from the chain."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Update persisted', () => {",
+                  "  const d = pm.response.json();",
+                  "  pm.expect(d.title).to.eql('Updated Title');",
+                  "  pm.expect(d.year).to.eql(2025);",
+                  "});",
+                  "pm.test('Id unchanged', () => {",
+                  "  const d = pm.response.json();",
+                  "  pm.expect(d.id).to.eql(Number(pm.environment.get('newBookId')));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DELETE — DELETE /books/{{newBookId}} (chained)",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{baseUrl}}/books/{{newBookId}}", "host": ["{{baseUrl}}"], "path": ["books", "{{newBookId}}"] },
+            "description": "Deletes the book created by POST. Expects 204 No Content."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 204 No Content', () => pm.response.to.have.status(204));",
+                  "pm.test('Response body is empty', () => {",
+                  "  pm.expect(pm.response.text()).to.eql('');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Errors",
+      "item": [
+        {
+          "name": "Error — GET /books/999999 (not found)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/books/999999", "host": ["{{baseUrl}}"], "path": ["books", "999999"] },
+            "description": "Negative test — expects 404 when book does not exist."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 404 Not Found', () => pm.response.to.have.status(404));",
+                  "pm.test('Error body has error field', () => {",
+                  "  const d = pm.response.json();",
+                  "  pm.expect(d).to.have.property('error');",
+                  "  pm.expect(d.error).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Error — POST /books missing fields (400)",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/books", "host": ["{{baseUrl}}"], "path": ["books"] },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"genre\": \"Mystery\"\n}"
+            },
+            "description": "Negative test — sends incomplete body, expects 400 with missing field info."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('Error body lists missing fields', () => {",
+                  "  const d = pm.response.json();",
+                  "  pm.expect(d).to.have.property('error');",
+                  "  pm.expect(d).to.have.property('missing');",
+                  "  pm.expect(d.missing).to.be.an('array');",
+                  "  pm.expect(d.missing).to.include('title');",
+                  "  pm.expect(d.missing).to.include('author');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Error — POST /books invalid year (400)",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/books", "host": ["{{baseUrl}}"], "path": ["books"] },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Bad Book\",\n  \"author\": \"Nobody\",\n  \"year\": 999\n}"
+            },
+            "description": "Negative test — year below 1000, expects 400."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 400 for invalid year', () => pm.response.to.have.status(400));",
+                  "pm.test('Error mentions year', () => {",
+                  "  const d = pm.response.json();",
+                  "  pm.expect(d).to.have.property('error');",
+                  "  pm.expect(d.error.toLowerCase()).to.include('year');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
